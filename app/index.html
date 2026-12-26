@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>SecureBank demo</title>
+<style>
+:root{color-scheme:light dark}body{font:16px/1.5 Georgia,serif;max-width:34rem;margin:2rem auto;padding:0 1rem}
+h1{border-bottom:4px double}input,button{font:inherit;padding:.4rem;margin:.2rem 0}li.flag{color:#c0392b;font-weight:bold}
+</style>
+<h1>SecureBank</h1><p>Demo only. Do not enter real details.</p>
+<div id="auth"><input id="u" placeholder="username"> <input id="p" type="password" placeholder="password (8+)">
+<button onclick="go('register')">Create account</button> <button onclick="go('login')">Log in</button></div>
+<div id="bank" hidden><h2 id="info"></h2>
+<div id="send"><input id="to" placeholder="recipient"> <input id="amt" type="number" placeholder="amount ₹">
+<button onclick="pay()">Send money</button></div><ul id="list"></ul><button onclick="location.reload()">Log out</button></div>
+<p id="msg" role="status"></p>
+<script>
+let token="";const $=id=>document.getElementById(id);
+async function api(path,body){
+  const r=await fetch(path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:body&&JSON.stringify(body)});
+  const d=await r.json();
+  if(!r.ok){$("msg").textContent=typeof d.detail==="string"?d.detail:"Check the fields: username 3-20 (a-z, 0-9, _), password 8+";throw 0}
+  return d}
+async function go(kind){
+  const d=await api("/"+kind,{username:$("u").value,password:$("p").value});
+  if(kind==="register"){$("msg").textContent=d.message+". Now log in.";return}
+  token=d.token;$("auth").hidden=true;$("bank").hidden=false;$("msg").textContent="";refresh()}
+function item(text,flag){const li=document.createElement("li");li.textContent=text;if(flag)li.className="flag";$("list").append(li)}
+async function refresh(){
+  const m=await api("/me");$("list").replaceChildren();
+  if(m.is_admin){const d=await api("/admin/dashboard");$("send").hidden=true;
+    $("info").textContent=`${d.flagged.length} flagged of ${d.total} transactions`;
+    d.flagged.forEach(t=>item(`#${t.id}: ₹${t.amount}, risk ${t.risk}`,true));return}
+  $("info").textContent=`${m.username} (${m.account}): ₹${m.balance}`;
+  m.transactions.forEach(t=>item(`${t.sender} → ${t.receiver}: ₹${t.amount}${t.flagged?" (flagged)":""}`,t.flagged))}
+async function pay(){const d=await api("/transfer",{to:$("to").value,amount:Number($("amt").value)});
+  $("msg").textContent=d.flagged?"Sent, but flagged for review":"Sent";refresh()}
+</script>
